@@ -6,6 +6,15 @@ SemVer discipline — see `CLAUDE.md` and the spec §8.
 ## [Unreleased]
 
 ### Added
+- **Batch export of weekly reviews.** Review history has a *Batch export*
+  button. It puts the list into select mode: tick reviews individually, use
+  *Last 4* / *Last 6* / *All*, or pick a from–to week range. *Export* opens a
+  single combined document, oldest week first. You can lay it out **by week**
+  or **by project** (each project's notes gathered across the weeks, which suits
+  a multi-week update), and leave out priorities, project notes or reflection.
+  It can be downloaded as a `.md` file, copied as Markdown, or printed / saved
+  as PDF. A single review's *Export* button now uses the same page, so it gets
+  the Markdown options too.
 - **A `/api/health` endpoint for a keep-warm pinger.** It runs a trivial
   database query so an external pinger (setup in `initial-setup.md` §10) can
   keep the Vercel function and the Neon database awake during the day. That

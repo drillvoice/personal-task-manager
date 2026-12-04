@@ -42,7 +42,7 @@ export function ReviewDetailActions({
       )}
       <div className="flex flex-wrap items-center gap-2 sm:justify-end">
         <Link
-          href={`/review/${reviewId}/export`}
+          href={`/review/export?ids=${reviewId}`}
           className="font-mono rounded-full border px-3 py-1.5 text-[12px] font-semibold border-ink text-ink"
         >
           Export
