@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { asc, desc, eq, inArray } from "drizzle-orm";
 import { formatInTimeZone } from "date-fns-tz";
+import {
+  ReviewHistoryList,
+  type ReviewHistoryRow,
+} from "@/components/review-history-list";
 import { db } from "@/lib/db";
 import { tasks, weeklyPriorities, weeklyReviews } from "@/lib/db/schema";
 import { requireUserId } from "@/lib/server/session";
@@ -50,93 +54,26 @@ export default async function ReviewHistoryPage() {
     prioritiesByReview.set(p.reviewId, list);
   }
 
+  const historyRows: ReviewHistoryRow[] = rows.map((r) => ({
+    id: r.id,
+    weekStartDate: r.weekStartDate,
+    weekLabel: weekBeginningLabel(r.weekStartDate),
+    statusLabel: r.completedAt
+      ? `completed ${formatInTimeZone(r.completedAt, APP_TZ, "EEE d MMM")}`
+      : "in progress",
+    reflectionNotes: r.reflectionNotes,
+    priorities: prioritiesByReview.get(r.id) ?? [],
+  }));
+
   return (
     <div className="p-4 pb-24">
       <header className="mb-4">
         <h1 className="font-display mb-1 text-xl font-bold">Review history</h1>
-        <Link
-          href="/review"
-          className="font-mono text-[11px] text-accent"
-        >
+        <Link href="/review" className="font-mono text-[11px] text-accent">
           ← current week
         </Link>
       </header>
-
-      {rows.length === 0 && (
-        <p
-          className="font-mono text-[12px] text-ink-soft"
-        >
-          No reviews yet. Start one from the Review tab.
-        </p>
-      )}
-
-      <ul className="space-y-2">
-        {rows.map((r) => {
-          const priorities = prioritiesByReview.get(r.id) ?? [];
-          return (
-            <li key={r.id}>
-              <Link
-                href={`/review/${r.id}`}
-                className="block card p-3 transition-colors hover:border-[var(--color-ink-soft)]"
-              >
-              <div className="mb-1 flex items-center justify-between">
-                <span className="font-display text-[14px] font-semibold">
-                  {weekBeginningLabel(r.weekStartDate)}
-                </span>
-                <span
-                  className="font-mono text-[11px] text-ink-soft"
-                >
-                  {r.completedAt
-                    ? `completed ${formatInTimeZone(
-                        r.completedAt,
-                        APP_TZ,
-                        "EEE d MMM",
-                      )}`
-                    : "in progress"}
-                </span>
-              </div>
-              {priorities.length > 0 && (
-                <ul className="mb-1">
-                  {priorities.map((p, i) => (
-                    <li
-                      key={i}
-                      className="flex items-center gap-2 py-0.5 text-[13px]"
-                    >
-                      <span
-                        className="font-mono text-[11px]"
-                        style={{
-                          color: p.done
-                            ? "var(--color-teal)"
-                            : "var(--color-ink-soft)",
-                        }}
-                      >
-                        {p.done ? "✓" : "○"}
-                      </span>
-                      <span
-                        style={{
-                          color: p.done
-                            ? "var(--color-ink-soft)"
-                            : "var(--color-ink)",
-                        }}
-                      >
-                        {p.title}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {r.reflectionNotes && (
-                <p
-                  className="text-[13px] text-ink"
-                >
-                  {r.reflectionNotes}
-                </p>
-              )}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      <ReviewHistoryList rows={historyRows} />
     </div>
   );
 }
