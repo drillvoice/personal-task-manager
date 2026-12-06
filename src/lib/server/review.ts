@@ -35,6 +35,9 @@ import { loadTaskPriorities } from "./task-priority";
 // confirmation; past this, opening /review starts a fresh one automatically.
 const NEW_REVIEW_AFTER_DAYS = 5;
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export type ReviewTask = {
   id: string;
   title: string;
@@ -105,47 +108,84 @@ export async function loadReviewDetail(
   userId: string,
   reviewId: string,
 ): Promise<ReviewDetail | null> {
-  const [review] = await db
+  const [detail] = await loadReviewDetails(userId, [reviewId]);
+  return detail ?? null;
+}
+
+/**
+ * Read-only views of several reviews, oldest week first. Ids that aren't the
+ * user's (or aren't valid UUIDs) are dropped rather than erroring, since they
+ * arrive from a query string.
+ */
+export async function loadReviewDetails(
+  userId: string,
+  reviewIds: string[],
+): Promise<ReviewDetail[]> {
+  const ids = reviewIds.filter((id) => UUID_RE.test(id));
+  if (ids.length === 0) return [];
+
+  const reviews = await db
     .select()
     .from(weeklyReviews)
     .where(
-      and(eq(weeklyReviews.id, reviewId), eq(weeklyReviews.userId, userId)),
-    );
-  if (!review) return null;
+      and(inArray(weeklyReviews.id, ids), eq(weeklyReviews.userId, userId)),
+    )
+    .orderBy(asc(weeklyReviews.weekStartDate));
+  if (reviews.length === 0) return [];
 
   const [priorityRows, noteRows] = await Promise.all([
     db
-      .select({ title: tasks.title, status: tasks.status })
+      .select({
+        reviewId: weeklyPriorities.weeklyReviewId,
+        title: tasks.title,
+        status: tasks.status,
+      })
       .from(weeklyPriorities)
       .innerJoin(tasks, eq(weeklyPriorities.taskId, tasks.id))
-      .where(eq(weeklyPriorities.weeklyReviewId, reviewId))
+      .where(
+        inArray(
+          weeklyPriorities.weeklyReviewId,
+          reviews.map((r) => r.id),
+        ),
+      )
       .orderBy(asc(weeklyPriorities.sortOrder)),
     db
-      .select({ name: projects.name, note: projectWeeklyNotes.note })
+      .select({
+        weekStartDate: projectWeeklyNotes.weekStartDate,
+        name: projects.name,
+        note: projectWeeklyNotes.note,
+      })
       .from(projectWeeklyNotes)
       .innerJoin(projects, eq(projectWeeklyNotes.projectId, projects.id))
       .where(
         and(
           eq(projects.userId, userId),
-          eq(projectWeeklyNotes.weekStartDate, review.weekStartDate),
+          inArray(
+            projectWeeklyNotes.weekStartDate,
+            reviews.map((r) => r.weekStartDate),
+          ),
         ),
       )
       .orderBy(asc(projects.name)),
   ]);
 
-  return {
+  return reviews.map((review) => ({
     id: review.id,
     weekStartDate: review.weekStartDate,
     weekLabel: weekBeginningLabel(review.weekStartDate),
     startedAt: review.startedAt,
     completedAt: review.completedAt,
     reflectionNotes: review.reflectionNotes,
-    priorities: priorityRows.map((p) => ({
-      title: p.title,
-      done: p.status === "done",
-    })),
-    projectNotes: noteRows.filter((n) => n.note.trim().length > 0),
-  };
+    priorities: priorityRows
+      .filter((p) => p.reviewId === review.id)
+      .map((p) => ({ title: p.title, done: p.status === "done" })),
+    projectNotes: noteRows
+      .filter(
+        (n) =>
+          n.weekStartDate === review.weekStartDate && n.note.trim().length > 0,
+      )
+      .map(({ name, note }) => ({ name, note })),
+  }));
 }
 
 export async function loadReviewData(userId: string): Promise<ReviewData> {
