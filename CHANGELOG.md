@@ -5,6 +5,16 @@ SemVer discipline — see `CLAUDE.md` and the spec §8.
 
 ## [Unreleased]
 
+### Security
+- **Sign-in and framework security updates.** Auth.js moves to
+  `next-auth@5.0.0-beta.32`, which fixes a configuration-error path where the
+  session check could fail open and an email-normalisation bug that let a
+  look-alike address slip past the `ALLOWED_EMAIL` allowlist. Next.js moves to
+  16.5.3 for a middleware bypass and a Server Actions denial-of-service fix.
+  The lockfile is refreshed so transitive packages pick up their patched
+  releases, and `vite` is now an explicit dev dependency so vitest no longer
+  pulls in a vulnerable copy.
+
 ### Added
 - **Batch export of weekly reviews.** Review history has a *Batch export*
   button. It puts the list into select mode: tick reviews individually, use
